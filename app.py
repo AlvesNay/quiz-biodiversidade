@@ -151,7 +151,7 @@ elif st.session_state.tela_atual == "pergunta":
         st.session_state.tela_atual = "capa"
         st.session_state.indice = 0
         st.session_state.pontos = 0
-        st.session_state.vidas = 3
+        st.session_state.vidas = 5
         st.session_state.pergunta_respondida = False
         st.session_state.resposta_correta = None
         st.session_state.nivel = 1
@@ -180,32 +180,22 @@ elif st.session_state.tela_atual == "pergunta":
 
 # Página 3: Feedback
 elif st.session_state.tela_atual == "feedback":
-    st.write("Renderizando tela de feedback")  # Depuração
     q = perguntas[st.session_state.indice]
     if st.session_state.resposta_correta:
         st.success("✅ Acertou! Você é um super guardião! 🌟")
     else:
         st.error(f"❌ Errou! A resposta certa é: {q['resposta']}. Não desanime, vamos aprender! 📚")
+
     try:
-        st.image(f"imagem/{q['imagem_resposta']}", caption="Olha só que legal!", width='stretch')
+        st.image(f"imagem/{q['imagem_resposta']}", caption="Olha só que legal!", use_container_width=True)
     except Exception as e:
         st.write(f"Erro ao carregar imagem de resposta: {e}")  # Depuração
 
-    if (st.session_state.indice + 1) % 5 == 0:
+    # Sobe de nível a cada 5 perguntas
+    if (st.session_state.indice + 1) % 5 == 0 and st.session_state.indice + 1 < len(perguntas):
         st.session_state.nivel += 1
         st.success("🎊 Você subiu de nível! Continue assim!")
         time.sleep(2)
-
-    col1, col2, col3 = st.columns([1, 1, 1])
-    with col2:
-        if st.button("Próxima Pergunta ➡️"):
-            st.session_state.indice += 1
-            st.session_state.pergunta_respondida = False
-            st.session_state.resposta_correta = None
-            st.session_state.tela_atual = "pergunta"
-            st.rerun()
-
-    st.markdown('<p class="next-question">Clique para a próxima aventura!</p>', unsafe_allow_html=True)
 
     # Exibir pontuação e vidas
     col1, col2 = st.columns(2)
@@ -215,20 +205,64 @@ elif st.session_state.tela_atual == "feedback":
         st.metric("Vidas ❤️", st.session_state.vidas)
     st.info(f"Nível {st.session_state.nivel}: Guardião Iniciante" if st.session_state.nivel == 1 else f"Nível {st.session_state.nivel}: Guardião Avançado")
 
-    # Fim do quiz
-    if st.session_state.indice >= len(perguntas) or st.session_state.vidas <= 0:
-        if st.session_state.vidas <= 0:
-            st.error(f"😢 Você perdeu todas as vidas! Sua pontuação final: {st.session_state.pontos} pontos 🏆")
-        else:
-            badge = "Guardião Júnior" if st.session_state.pontos < 8 else "Guardião Mestre" if st.session_state.pontos >= 12 else "Guardião Aventureiro"
-            st.success(f"🎉 Fim do jogo! Sua pontuação: {st.session_state.pontos} pontos 🏆. Você é um {badge}!")
-            st.balloons()
-        if st.button("Jogar novamente 🔄"):
-            st.session_state.tela_atual = "capa"
-            st.session_state.indice = 0
-            st.session_state.pontos = 0
-            st.session_state.vidas = 3
-            st.session_state.pergunta_respondida = False
-            st.session_state.resposta_correta = None
-            st.session_state.nivel = 1
-            st.rerun()
+    # Se acabou ou perdeu todas as vidas → ir para tela final
+    if st.session_state.indice + 1 >= len(perguntas) or st.session_state.vidas <= 0:
+        time.sleep(2)  # pausa rápida para mostrar o feedback
+        st.session_state.tela_atual = "final"
+        st.rerun()
+    else:
+        # Só mostra botão se ainda há próximas perguntas
+        col1, col2, col3 = st.columns([1, 1, 1])
+        with col2:
+            if st.button("Próxima Pergunta ➡️"):
+                st.session_state.indice += 1
+                st.session_state.pergunta_respondida = False
+                st.session_state.resposta_correta = None
+                st.session_state.tela_atual = "pergunta"
+                st.rerun()
+
+        st.markdown('<p class="next-question">Clique para a próxima aventura!</p>', unsafe_allow_html=True)
+
+
+# Página 4: Final (Pódio e Estatísticas)
+elif st.session_state.tela_atual == "final":
+    st.header("🏆 Fim da Jornada, Guardião! 🌿")
+
+    total_perguntas = len(perguntas)
+    acertos = st.session_state.pontos
+    erros = total_perguntas - acertos
+
+    # Pódio lúdico
+    if acertos >= 12:
+        st.subheader("🥇 Você é um **Guardião Mestre da Natureza!** 🌟")
+        st.image("imagem/podio_ouro.png", caption="Medalha de Ouro", use_container_width=True)
+    elif acertos >= 8:
+        st.subheader("🥈 Muito bem! Você é um **Guardião Aventureiro!** 🚀")
+        st.image("imagem/podio_prata.png", caption="Medalha de Prata", use_container_width=True)
+    else:
+        st.subheader("🥉 Continue treinando, pequeno **Guardião Júnior!** 💚")
+        st.image("imagem/podio_bronze.png", caption="Medalha de Bronze", use_container_width=True)
+
+    # Estatísticas
+    col1, col2, col3 = st.columns(3)
+    with col1:
+        st.metric("Perguntas Totais", total_perguntas)
+    with col2:
+        st.metric("Acertos ✅", acertos)
+    with col3:
+        st.metric("Erros ❌", erros)
+
+    st.success(f"Pontuação final: {st.session_state.pontos} pontos")
+    st.info(f"Nível alcançado: {st.session_state.nivel}")
+
+    st.balloons()
+
+    if st.button("🔄 Jogar Novamente"):
+        st.session_state.tela_atual = "capa"
+        st.session_state.indice = 0
+        st.session_state.pontos = 0
+        st.session_state.vidas = 3
+        st.session_state.pergunta_respondida = False
+        st.session_state.resposta_correta = None
+        st.session_state.nivel = 1
+        st.rerun()
